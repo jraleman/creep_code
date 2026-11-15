@@ -39,6 +39,7 @@ const WALK_SECONDS := 0.24
 var stage_id: StringName = &""
 var camera: Camera3D
 var stage_bounds := AABB(Vector3(-9.7, -1, -9.5), Vector3(19.4, 9, 19))
+var framing_points := PackedVector3Array()
 var ambient_angle := 0.0
 var _stage: Node3D
 var _mechanism: Node3D
@@ -158,6 +159,13 @@ func _ready() -> void:
 	_build_ambience()
 	_build_constellation()
 	_build_keeper()
+	framing_points = Models.ritual_stage().get_faces()
+	for star in STAR_POSITIONS:
+		for side in [-1.0, 1.0]:
+			framing_points.append(star + Vector3(side * 1.7, 0.9, 0))
+	var mechanisms := AABB(Vector3(-8.2, 0, -5.0), Vector3(16.4, 5.5, 10.8))
+	for index in 8:
+		framing_points.append(mechanisms.get_endpoint(index))
 	_frame_camera()
 
 
@@ -1130,8 +1138,9 @@ func _frame_camera() -> void:
 	var inverse := camera.global_transform.affine_inverse()
 	var minimum := Vector2(INF, INF)
 	var maximum := Vector2(-INF, -INF)
-	for index in range(8):
-		var point: Vector3 = inverse * stage_bounds.get_endpoint(index)
+	# Frame the real theatre silhouette, not the empty upper corners of its AABB.
+	for world_point in framing_points:
+		var point: Vector3 = inverse * world_point
 		minimum = minimum.min(Vector2(point.x, point.y))
 		maximum = maximum.max(Vector2(point.x, point.y))
 	var center := (minimum + maximum) * 0.5

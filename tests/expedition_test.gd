@@ -583,8 +583,9 @@ func _test_fixed_settings() -> void:
 func _test_live_settings() -> void:
 	_settings.call("set_binding_key", Options.INTERACT_KEY, KEY_F, Options.GAME_ID)
 	var buttons: Dictionary = (_game.get("_ritual_hud") as Node).get("_buttons")
-	_expect((buttons[Options.INTERACT] as Button).text.contains("[F]"),
-		"Primary controls must display newly rebound keys, including during flourishes.")
+	_expect((buttons[Options.INTERACT] as Button).tooltip_text.contains("[F]")
+		and (buttons[Options.INTERACT] as Button).accessibility_name.contains("[F]"),
+		"Compact primary controls must expose live rebound keys, including during flourishes.")
 	var view := _game.get("_view") as Node
 	view.call("_process", 0.2)
 	var candle := (view.get("_torch_lights") as Array)[0] as OmniLight3D

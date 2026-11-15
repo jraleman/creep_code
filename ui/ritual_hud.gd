@@ -14,11 +14,13 @@ const Stair = preload("res://games/creep_code/puzzles/dynamic_programming.gd")
 const Palette = preload("res://games/creep_code/art/palette.gd")
 
 signal action_requested(action: StringName)
+signal layout_changed
 
 var _dock: VBoxContainer
 var _caption: Label
 var _toolbar: BoxContainer
 var _navigation: HBoxContainer
+var directions: HBoxContainer
 var _utilities: HBoxContainer
 var _buttons: Dictionary[StringName, Button] = {}
 var _book_buttons: Dictionary[StringName, Button] = {}
@@ -42,6 +44,7 @@ func _ready() -> void:
 	_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dock.add_theme_constant_override("separation", 8)
 	add_child(_dock)
+	_dock.minimum_size_changed.connect(layout_changed.emit)
 	_caption = _label(_dock, 18, Palette.CREAM)
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.max_lines_visible = 2
@@ -57,8 +60,11 @@ func _ready() -> void:
 	_navigation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_navigation.add_theme_constant_override("separation", 4)
 	_toolbar.add_child(_navigation)
+	directions = HBoxContainer.new()
+	directions.add_theme_constant_override("separation", 4)
+	_navigation.add_child(directions)
 	for action: StringName in [Options.LEFT, Options.UP, Options.DOWN, Options.RIGHT]:
-		_buttons[action] = _button(action, _navigation)
+		_buttons[action] = _button(action, directions)
 		_buttons[action].size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_buttons[Options.INTERACT] = _button(Options.INTERACT, _navigation)
 	_utilities = HBoxContainer.new()
@@ -68,7 +74,14 @@ func _ready() -> void:
 	_toolbar.add_child(_utilities)
 	for action: StringName in [Options.BACK, Options.RESET, Options.HINT]:
 		_buttons[action] = _button(action, _utilities)
+	_buttons[Options.BACK].icon = preload("res://assets/images/icon_details.svg")
+	_buttons[Options.RESET].icon = preload("res://assets/images/icon_replay.svg")
+	_buttons[Options.HINT].icon = preload("res://assets/images/icon_hud_help.svg")
+	for button in _utilities.get_children():
+		button.expand_icon = true
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_build_book()
+	_book.minimum_size_changed.connect(layout_changed.emit)
 	_apply_primary_style(_buttons[Options.INTERACT])
 
 
@@ -105,6 +118,8 @@ func present(
 	_caption.text = _compact_status(manager, phase)
 	if accepting and feedback_kind in [&"blocked", &"higher", &"lower", &"heard", &"failure"]:
 		_caption.text = feedback
+	_caption.tooltip_text = instructions
+	_caption.accessibility_description = "%s. %s" % [_caption.text, feedback]
 	_set_button_text(_buttons[Options.INTERACT], primary)
 	_buttons[Options.BACK].disabled = phase != &"puzzle"
 	_buttons[Options.HINT].disabled = phase != &"puzzle"
@@ -152,8 +167,8 @@ func layout_for(viewport_size: Vector2, top: float) -> Rect2:
 	var margin := 12.0 * units
 	var compact := get_window().size.x < 600
 	var short_row := not compact and get_window().size.y < 480
-	var caption_height := (22 if short_row else 38) * units
-	_toolbar.vertical = compact
+	var caption_height := (22 if short_row or not directions.visible else 38) * units
+	_toolbar.vertical = compact and directions.visible
 	_caption.add_theme_font_size_override("font_size", roundi(15 * units))
 	_caption.max_lines_visible = 1 if short_row else 2
 	_caption.custom_minimum_size.y = caption_height
@@ -161,11 +176,16 @@ func layout_for(viewport_size: Vector2, top: float) -> Rect2:
 		var button := _buttons[action]
 		button.add_theme_font_size_override("font_size", roundi(13 * units))
 		button.custom_minimum_size = Vector2(0, 44 * units)
+		if button.icon != null:
+			button.custom_minimum_size.x = 44 * units
+			button.add_theme_constant_override("icon_max_width", roundi(20 * units))
 		if action in [Options.LEFT, Options.RIGHT, Options.UP, Options.DOWN]:
 			button.custom_minimum_size.x = (60 if _wide_directions else 44) * units
 	_buttons[Options.INTERACT].custom_minimum_size.x = 116 * units
-	_dock.size = Vector2(minf(viewport_size.x - margin * 2, 980 * units), 0)
-	var height := caption_height + (94 if compact else 44) * units + 12 * units
+	_dock.size = Vector2(minf(viewport_size.x - margin * 2,
+		(980 if directions.visible else 540) * units), 0)
+	var height := caption_height + (94 if _toolbar.vertical else 44) * units + 8 * units
+	height = maxf(height, _dock.get_combined_minimum_size().y)
 	_dock.size.y = height
 	_dock.position = Vector2((viewport_size.x - _dock.size.x) * 0.5,
 		viewport_size.y - margin - height)
@@ -208,27 +228,27 @@ func _compact_status(manager: Manager, phase: StringName) -> String:
 	var title := manager.title(manager.current_id)
 	match phase:
 		&"arriving":
-			return title + " awakens. Click or tap the relic, or use the direction keys."
+			return title
 		&"restoring":
-			return "+1 point. Seal saved; your constellation is growing."
+			return "+1"
 		&"departing":
-			return "The stage transforms. Your restored seals are safe."
+			return ""
 		&"finale":
-			return "All six seals joined. The stars return."
+			return "6 / 6"
 	var state := manager.current()
 	if state.phase == State.Phase.FAILED:
 		return state.failure_reason + " Retrying costs no points."
 	if state is Sunrail:
-		return "Sunrail | Cells %d-%d: %d charge | Best %d | Tap the first crystal" % [
+		return "%d-%d / Charge %d / Best %d" % [
 			state.start_index + 1, state.start_index + state.width, state.charge, state.best_charge,
 		]
 	if state is Shaft:
-		return "Whisper Shaft | Floor %d | Open %d-%d | Tap a seal, then listen" % [
+		return "Floor %d / %d-%d" % [
 			state.selected_floor, state.lower_bound, state.upper_bound,
 		]
 	if state is Wardens or state is Archipelago or state is Stair:
 		return manager.title(manager.current_id).trim_prefix("The ") + " | " + state.status_text()
-	return "Echo Garden | Tap a neighboring platform; follow increasing numbers to EXIT."
+	return "Follow increasing numbers"
 
 
 func _build_book() -> void:
@@ -283,6 +303,9 @@ func _button(action: StringName, parent: Container) -> Button:
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var compact := button.get_theme_stylebox(state).duplicate() as StyleBox
 		compact.set_content_margin_all(5)
+		if compact is StyleBoxFlat:
+			compact.bg_color.a = 0.18 if state == "normal" else 0.4
+			compact.border_color.a = 0.25
 		button.add_theme_stylebox_override(state, compact)
 	button.pressed.connect(func() -> void: action_requested.emit(action))
 	return button
@@ -290,8 +313,8 @@ func _button(action: StringName, parent: Container) -> Button:
 
 func _apply_primary_style(button: Button) -> void:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Palette.BLUE_DARK
-	style.border_color = Palette.GOLD
+	style.bg_color = Color(Palette.BLUE_DARK, 0.24)
+	style.border_color = Color(Palette.GOLD, 0.35)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(6)
 	style.set_content_margin_all(6)
@@ -300,7 +323,9 @@ func _apply_primary_style(button: Button) -> void:
 
 
 func _set_button_text(button: Button, text: String) -> void:
-	button.text = "%s [%s]" % [text, button.get_meta("key_name", "")]
+	button.text = text if button.icon == null else ""
+	button.tooltip_text = "%s [%s]" % [text, button.get_meta("key_name", "")]
+	button.accessibility_name = button.tooltip_text
 
 
 func _label(parent: Node, font_size: int, color: Color) -> Label:

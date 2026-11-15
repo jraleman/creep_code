@@ -71,6 +71,9 @@ func _build_playfield() -> void:
 	_ritual_hud.name = "RitualControls"
 	_hud.get_node("Overlay").add_child(_ritual_hud)
 	_ritual_hud.action_requested.connect(_on_action)
+	_ritual_hud.layout_changed.connect(_resize_world, CONNECT_DEFERRED)
+	register_hud_controls(_ritual_hud.directions, _resize_world)
+	_shell_top_bar.resized.connect(_resize_world)
 	get_viewport().size_changed.connect(_resize_world)
 	_resize_world()
 	_on_controls_changed()
@@ -632,19 +635,7 @@ func _resize_world() -> void:
 	if not is_instance_valid(_ritual_hud):
 		return
 	var size := get_viewport_rect().size
-	var units := maxf(1.0, size.x / maxf(1, get_window().size.x))
-	var short_window := get_window().size.y < 480
-	_player_one_caption.add_theme_font_size_override("font_size", roundi(
-		(12 if short_window else 14) * units
-	))
-	var number_size := roundi((22 if short_window else 28) * units)
-	_player_one_score.add_theme_font_size_override("font_size", number_size)
-	_mode_title.add_theme_font_size_override("font_size", roundi(18 * units))
-	_mode_title.visible = not short_window
-	_time_label.add_theme_font_size_override("font_size", number_size)
-	_time_caption.add_theme_font_size_override("font_size", roundi(12 * units))
-	var top_bar := _player_one_card.get_parent() as Control
-	var top := maxf(TOP_CLEARANCE, top_bar.get_combined_minimum_size().y + 64)
+	var top := _shell_top_bar.get_global_rect().end.y + 8 * _shell_hud_unit
 	var available := Vector2(size.x, maxf(top + 1.0, size.y - _capture_inset))
 	var field := _ritual_hud.layout_for(available, top + 8)
 	_container.position = field.position

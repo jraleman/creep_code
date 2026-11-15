@@ -67,8 +67,8 @@ func _run() -> void:
 		var game := packed.instantiate()
 		game.set_script(fixture)
 		get_root().add_child(game)
-		await process_frame
-		await process_frame
+		for frame in 5:
+			await process_frame
 		game.set_process(false)
 		game.set_process_unhandled_input(false)
 		var view := game.get("_view") as Node
@@ -91,6 +91,13 @@ func _run() -> void:
 				and (view.get("_engine") as Node).get_instance_id() == core_instance,
 				"Every rendered act must share the same physical dais and constellation.")
 			if id == &"sunrail":
+				(game.get_node("%HudHelpButton") as Button).pressed.emit()
+				for frame in 5:
+					await process_frame
+				_check_relic(game, id, resolution)
+				(game.get_node("%HudHelpButton") as Button).pressed.emit()
+				for frame in 5:
+					await process_frame
 				await _check_grimoire(game, resolution)
 				if resolution == Vector2i(1280, 720):
 					await _check_outfits_on_stage(game)
@@ -133,7 +140,7 @@ func _check_relic(game: Node, room: StringName, resolution: Vector2i) -> void:
 	var viewport := game.get("_viewport") as SubViewport
 	var view := game.get("_view") as Node3D
 	var camera: Camera3D = view.get("camera")
-	var bounds: AABB = view.get("stage_bounds")
+	var framing_points: PackedVector3Array = view.get("framing_points")
 	var texture := viewport.get_texture()
 	var image := texture.get_image()
 	_expect(not image.is_empty(), "The %s viewport must render an image at %s." % [room, resolution])
@@ -178,10 +185,15 @@ func _check_relic(game: Node, room: StringName, resolution: Vector2i) -> void:
 			) > 0.08:
 				varied += 1
 	_expect(varied > 0, "The %s viewport must contain visible 3D geometry, not only a background." % room)
-	for index in range(8):
-		var point := camera.unproject_position(bounds.get_endpoint(index))
+	for world_point in framing_points:
+		var point := camera.unproject_position(world_point)
 		_expect(Rect2(Vector2.ZERO, Vector2(viewport.size)).grow(2).has_point(point),
 			"Camera framing must retain the full %s ritual at %s." % [room, resolution])
+	for prop: MeshInstance3D in view.get("_pick_meshes"):
+		for index in 8:
+			var point := camera.unproject_position(prop.global_transform * prop.get_aabb().get_endpoint(index))
+			_expect(Rect2(Vector2.ZERO, Vector2(viewport.size)).grow(2).has_point(point),
+				"Every interactive %s prop must stay framed at %s." % [room, resolution])
 	var controls := game.get("_ritual_hud") as Control
 	var dock := controls.get("_dock") as Control
 	var visible_size := get_root().get_visible_rect().size
@@ -190,6 +202,8 @@ func _check_relic(game: Node, room: StringName, resolution: Vector2i) -> void:
 		"_player_one_card", "_player_one_caption", "_player_one_score", "_time_label", "_time_caption",
 	]:
 		var control := game.get(key) as Control
+		if not control.is_visible_in_tree():
+			continue
 		_expect(canvas.encloses(control.get_global_rect()),
 			"The %s HUD must stay inside %s at %s (got %s)." % [
 				key, canvas, resolution, control.get_global_rect(),
@@ -210,6 +224,8 @@ func _check_relic(game: Node, room: StringName, resolution: Vector2i) -> void:
 	var buttons: Dictionary = controls.get("_buttons")
 	_expect(buttons.size() == 8, "Every gameplay action must have an on-screen control.")
 	for button: Button in buttons.values():
+		if not button.is_visible_in_tree():
+			continue
 		_expect(canvas.encloses(button.get_global_rect()),
 			"Action buttons must stay visible without scrolling at %s." % resolution)
 		var pixel_scale := float(resolution.y) / visible_size.y
@@ -382,8 +398,8 @@ func _check_live_magic(game: Node, settings: Node) -> void:
 
 func _check_grimoire(game: Node, resolution: Vector2i) -> void:
 	game.call("_on_action", Options.HINT)
-	await process_frame
-	await process_frame
+	for frame in 5:
+		await process_frame
 	await RenderingServer.frame_post_draw
 	var controls := game.get("_ritual_hud") as Control
 	var book := controls.get("_book") as Control
@@ -392,7 +408,8 @@ func _check_grimoire(game: Node, resolution: Vector2i) -> void:
 	var canvas := Rect2(Vector2.ZERO, get_root().get_visible_rect().size)
 	_expect(bool(game.get("_grimoire_open")) and book.visible
 		and not (controls.get("_dock") as Control).visible and canvas.encloses(book.get_global_rect()),
-		"A hint opens an on-demand book, not a persistent sidebar or overlapping control row.")
+		"A hint opens a bounded on-demand book at %s: %s in %s." % [
+			resolution, book.get_global_rect(), canvas])
 	_expect(scroll.get_global_rect().encloses(hint.get_global_rect()),
 		"The first inscription must be fully readable at %s (scroll %s, hint %s)." % [
 			resolution, scroll.get_global_rect(), hint.get_global_rect(),
