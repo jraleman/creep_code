@@ -100,6 +100,7 @@ static func manifest() -> GameManifest:
 	}
 	var presentation := GameTheme.new()
 	presentation.logo_texture_path = "res://games/creep_code/assets/game-icon.svg"
+	presentation.cover_texture_path = "res://games/creep_code/assets/cover.png"
 	presentation.accent = PALETTE.GOLD
 	presentation.light = PALETTE.CREAM
 	presentation.plaque_color = PALETTE.BLUE_DARK
