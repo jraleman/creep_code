@@ -34,8 +34,7 @@ const FIRE := Color("ffc786")
 static var _weathering: NoiseTexture2D
 
 
-## The shop and the ritual use the same painted finish, not two interpretations
-## of an outfit. Only the immutable weathering texture is shared.
+## Weathered stone belongs to the observatory and shop plinth, not the keeper.
 static func painted_material() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true

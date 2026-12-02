@@ -164,8 +164,10 @@ func _check_relic(game: Node, room: StringName, resolution: Vector2i) -> void:
 	var outfit := StringName(str(get_root().get_node("Store").call(
 		"equipped_id", Options.GAME_ID, Options.OUTFIT_SLOT
 	)))
-	_expect(keeper.mesh == Models.keeper_outfit(outfit) and keeper.material_override == painted,
-		"The ritual guide must render the equipped outfit using the same painted finish.")
+	_expect(keeper.mesh == Models.keeper_outfit(outfit)
+		and keeper.get_active_material(0) == Models.keeper_outfit(outfit).surface_get_material(0)
+		and keeper.get_active_material(0) is ShaderMaterial,
+		"The ritual guide must use the equipped outfit's ink rather than the stone weathering.")
 	_check_draw_budget(viewport, room)
 	_expect((view.get("_stars") as Array).size() == Options.RELICS.size(),
 		"Every playable relic must have its own real constellation socket.")
@@ -515,6 +517,8 @@ func _check_outfit_previews() -> void:
 		await process_frame
 		await process_frame
 		var keeper := preview.get("_keeper") as MeshInstance3D
+		_expect(keeper.get_active_material(0) == Models.keeper_outfit(StringName(item["id"])).surface_get_material(0),
+			"The shelf and the ritual must draw the same outfit finish.")
 		var camera := preview.get("_camera") as Camera3D
 		var viewport := preview.get("_viewport") as SubViewport
 		var resting := keeper.rotation.y

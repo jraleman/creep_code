@@ -26,7 +26,7 @@ static func build(parent: Node) -> Node:
 	var material := Palette.painted_material()
 	var portal := Helpers.mesh(root, Models.mesh(&"portal"), material, Vector3(0.65, 0, -0.6))
 	portal.scale = Vector3.ONE * 0.75
-	var keeper := Helpers.mesh(root, Models.mesh(&"keeper"), material, Vector3(-0.8, 0, 0.6))
+	var keeper := Helpers.mesh(root, Models.mesh(&"keeper"), null, Vector3(-0.8, 0, 0.6))
 	keeper.scale = Vector3.ONE * 1.3
 	keeper.rotation_degrees.y = -14
 	var crystal := Helpers.mesh(root, Models.mesh(&"keystone"), material, Vector3(0.7, 1.5, 0.4))

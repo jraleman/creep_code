@@ -131,8 +131,18 @@ func _ready() -> void:
 	_build_materials()
 	var environment := WorldEnvironment.new()
 	var settings := Environment.new()
-	settings.background_mode = Environment.BG_COLOR
-	settings.background_color = Palette.BACKDROP
+	settings.background_mode = Environment.BG_CANVAS
+	settings.background_canvas_max_layer = -1
+	var sky_layer := CanvasLayer.new()
+	sky_layer.layer = -1
+	add_child(sky_layer)
+	var chart := TextureRect.new()
+	chart.texture = preload("res://games/creep_code/art/star_chart.svg")
+	chart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	chart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky_layer.add_child(chart)
+	chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	settings.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	settings.ambient_light_color = Palette.FILL_LIGHT
 	settings.ambient_light_energy = 0.36
@@ -477,6 +487,7 @@ func _build_materials() -> void:
 
 
 func _build_ambience() -> void:
+	_build_transit_scope(Vector3(6.33, 0.12, -4.28))
 	for side in [-1.0, 1.0]:
 		var at := Vector3(side * 7.7, 0.1, -2.6)
 		_painted(_stage, Models.mesh(&"lamp"), at)
@@ -489,6 +500,25 @@ func _build_ambience() -> void:
 	_motes = _particle_mesh(24, Palette.GOLD)
 	_sparks = _particle_mesh(28, Palette.ARCANE)
 	_sparks.hide()
+
+
+func _build_transit_scope(at: Vector3) -> void:
+	var fittings := preload("res://scripts/miniature_detail.gd").new()
+	var pivot := at + Vector3.UP * 2.61
+	for foot in 3:
+		var angle := foot * TAU / 3.0
+		fittings.rod(at + Vector3(cos(angle), 0, sin(angle)) * 1.15, pivot, 0.10, Palette.BRASS)
+	fittings.oval(pivot, Vector3.ONE * 0.83, Palette.STONE_DARK)
+	var axis := Vector3(0.76, 0.60, -0.22).normalized()
+	var objective := pivot + axis * 1.53 + Vector3.UP * 0.30
+	var eyepiece := pivot - axis * 1.05 + Vector3.UP * 0.30
+	fittings.rod(eyepiece, objective, 0.40, Palette.BLUE)
+	fittings.rod(eyepiece - axis * 0.28, eyepiece, 0.25, Palette.BRASS)
+	for band: float in [0.12, 0.54, 0.95]:
+		var collar := eyepiece.lerp(objective, band)
+		fittings.rod(collar, collar + axis * 0.16, 0.48, Palette.BRASS)
+	fittings.rod(objective, objective + axis * 0.13, 0.38, Palette.ARCANE)
+	fittings.attach(_stage, "MeridianTelescope")
 
 
 func _build_constellation() -> void:
@@ -521,6 +551,7 @@ func _build_keeper() -> void:
 	_player_visual.name = "KeeperModel"
 	_player.add_child(_player_visual)
 	_keeper_mesh = _painted(_player_visual, Models.keeper_outfit(_outfit_id), Vector3.ZERO)
+	_keeper_mesh.material_override = null # The outfit mesh carries its own ink.
 	_player_label = _label(_player, "P1",
 		Vector3(0, _keeper_mesh.mesh.get_aabb().end.y + 0.22, 0), Palette.CREAM, 0.009)
 

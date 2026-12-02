@@ -66,6 +66,8 @@ static func mesh(kind: StringName) -> ArrayMesh:
 			push_error("Creep Code has no relic model '%s'." % kind)
 			return null
 	_meshes[kind] = parts.finish()
+	if kind in KEEPER_OUTFITS:
+		_meshes[kind].surface_set_material(0, preload("res://scripts/miniature_detail.gd").ink())
 	return _meshes[kind]
 
 
@@ -106,6 +108,13 @@ static func ritual_stage() -> ArrayMesh:
 		var angle := float(index) * TAU / 24.0
 		parts.box(Vector3(cos(angle) * 8.05, 0.08, sin(angle) * 8.05),
 			Vector3(0.4, 0.04, 0.08), Palette.GOLD, Vector3(0, -angle, 0))
+		if index % 3 == 0:
+			var compass := Vector3(cos(angle) * 7.52, 0.09, sin(angle) * 7.52)
+			parts.cylinder(compass, 0.32, 0.06, Palette.MORTAR)
+			parts.box(compass + Vector3.UP * 0.044, Vector3(0.36, 0.035, 0.36),
+				Palette.BRASS, Vector3(0, -angle + PI / 4, 0))
+			parts.box(compass + Vector3.UP * 0.066, Vector3(0.21, 0.018, 0.21),
+				Palette.BLUE, Vector3(0, -angle + PI / 4, 0))
 	for side: float in [-1.0, 1.0]:
 		var x := side * 6.5
 		parts.block(Vector3(x, 0.2, -4.9), Vector3(1.2, 0.4, 1.2), Palette.STONE_LIGHT)
@@ -175,6 +184,9 @@ static func _keeper(parts: Parts, outfit: StringName) -> void:
 	for side: float in [-1.0, 1.0]:
 		parts.block(Vector3(side * 0.18, 0.09, 0.08), Vector3(0.3, 0.18, 0.48), Palette.WOOD_DARK)
 		parts.block(Vector3(side * 0.18, 0.32, 0), Vector3(0.23, 0.42, 0.26), Palette.BLUE_DARK)
+		parts.block(Vector3(side * 0.18, 0.224, 0), Vector3(0.245, 0.08, 0.27), Palette.WOOD_DARK, 0.028)
+		parts.block(Vector3(side * 0.18, 0.135, 0.26), Vector3(0.20, 0.05, 0.10),
+			Palette.WOOD_LIGHT, 0.02)
 		if outfit == &"ranger" and side < 0:
 			parts.ellipsoid(Vector3(-0.4, 0.95, 0), Vector3(0.22, 0.3, 0.26), coat)
 			parts.ellipsoid(Vector3(-0.55, 0.83, 0.09), Vector3(0.44, 0.21, 0.27), coat)
@@ -190,6 +202,19 @@ static func _keeper(parts: Parts, outfit: StringName) -> void:
 	parts.block(Vector3(0, 0.57, 0.23), Vector3(0.65, 0.09, 0.055), Palette.WOOD_DARK, 0.02)
 	parts.block(Vector3(0, 0.57, 0.265), Vector3(0.13, 0.11, 0.04), Palette.GOLD, 0.01)
 	parts.ellipsoid(Vector3(0, 1.29, 0), Vector3(0.58, 0.56, 0.54), Palette.CREAM)
+	parts.ellipsoid(Vector3(0, 1.252, 0.263), Vector3(0.104, 0.088, 0.085), Palette.WOOD_LIGHT)
+	var curious := outfit in [&"keeper", &"wizard"]
+	parts.ellipsoid(Vector3(0.009, 1.185, 0.247),
+		Vector3(0.093 if curious else 0.151, 0.080 if curious else 0.035, 0.043), Palette.WOOD_DARK)
+	if curious:
+		parts.ellipsoid(Vector3(0.017, 1.165, 0.263), Vector3(0.056, 0.021, 0.022), Palette.CLAY)
+	for side: float in [-1.0, 1.0]:
+		parts.ellipsoid(Vector3(side * 0.278, 1.293, 0.007),
+			Vector3(0.103, 0.146, 0.088), Palette.CREAM)
+		parts.ellipsoid(Vector3(side * 0.295, 1.29, 0.041),
+			Vector3(0.054, 0.075, 0.041), Palette.WOOD_LIGHT)
+		parts.box(Vector3(side * 0.256, 1.33, 0.118), Vector3(0.046, 0.059, 0.215),
+			Palette.WOOD_DARK, Vector3(0, side * -0.25, 0))
 	if outfit == &"keeper":
 		parts.cylinder(Vector3(0, 1.53, 0), 0.43, 0.09, Palette.BLUE_DARK)
 		parts.cap(Vector3(0, 1.69, 0), 0.3, 0.32, Palette.BLUE)
@@ -197,11 +222,15 @@ static func _keeper(parts: Parts, outfit: StringName) -> void:
 	parts.block(Vector3(0.2, 0.99, 0.23), Vector3(0.16, 0.3, 0.1), Palette.GOLD)
 	for side: float in [-1.0, 1.0]:
 		var at := Vector3(side * 0.14, 1.32, 0.265)
-		parts.cylinder(at, 0.115, 0.065, Palette.BRASS, Vector3(PI * 0.5, 0, 0))
-		parts.cylinder(at + Vector3(0, 0, 0.04), 0.079, 0.035, Palette.INK,
-			Vector3(PI * 0.5, 0, 0))
-		parts.ellipsoid(at + Vector3(-0.02, 0.026, 0.065),
-			Vector3(0.037, 0.037, 0.02), Palette.CREAM)
+		parts.ellipsoid(at, Vector3(0.245, 0.215, 0.083), Palette.BRASS)
+		parts.ellipsoid(at + Vector3(0, 0, 0.027), Vector3(0.202, 0.172, 0.066), Palette.BLUE_LIGHT)
+		var gaze := Vector3(-0.026 if curious else 0.021, 0.019 if curious else -0.010, 0.052)
+		parts.ellipsoid(at + gaze, Vector3(0.103, 0.115, 0.041), Palette.INK)
+		parts.ellipsoid(at + gaze + Vector3(-0.019, 0.027, 0.019), Vector3.ONE * 0.032, Palette.CREAM)
+		var arch := 0.031 if curious and side < 0.0 else 0.0
+		parts.box(at + Vector3(0, 0.095 + arch, 0.029), Vector3(0.177, 0.030, 0.048),
+			Palette.WOOD_DARK, Vector3(0, side * 0.18, side * (-0.16 if curious else 0.26)))
+	parts.box(Vector3(0, 1.345, 0.272), Vector3(0.10, 0.036, 0.048), Palette.BRASS)
 	match outfit:
 		&"warrior":
 			_warrior_outfit(parts)
@@ -322,6 +351,10 @@ static func _portal(parts: Parts) -> void:
 		parts.cap(Vector3(x, 1.99, 0), 0.32, 0.25, Palette.STONE_DARK)
 	parts.arch(Vector3(0, 1.72, 0), 0.96, 1.4, 0.55, Palette.STONE_LIGHT)
 	parts.arch(Vector3(0, 1.72, 0.31), 1.1, 1.22, 0.12, Palette.GOLD)
+	for segment in range(1, 10):
+		var angle := segment * PI / 10.0
+		parts.box(Vector3(cos(angle) * 1.29, 1.72 + sin(angle) * 1.29, 0.30),
+			Vector3(0.16, 0.075, 0.065), Palette.BLUE, Vector3(0, 0, angle))
 	parts.block(Vector3(0, 2.96, 0), Vector3(0.5, 0.35, 0.67), Palette.BRASS)
 	parts.crystal(Vector3(0, 2.75, 0.4), 0.16, 0.42, Palette.ARCANE)
 	parts.block(Vector3(0, 0.05, 0.4), Vector3(2.2, 0.1, 1.0), Palette.STONE_LIGHT)

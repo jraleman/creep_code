@@ -112,7 +112,6 @@ func _build_stage() -> void:
 	_keeper = MeshInstance3D.new()
 	_keeper.name = "Keeper"
 	_keeper.mesh = Models.keeper_outfit(_outfit_id)
-	_keeper.material_override = material
 	_keeper.position.y = STAND_TOP
 	_keeper.rotation.y = REST_YAW
 	world.add_child(_keeper)
